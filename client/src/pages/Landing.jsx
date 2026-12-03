@@ -186,12 +186,12 @@ const LandingPage = () => {
       setAiFormError('Please enter a valid full name.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(aiEmail.trim())) {
+    if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(aiEmail.trim())) {
       setAiFormError('Please enter a valid email address.');
       return;
     }
-    if (aiPhone.replace(/\D/g, '').length < 7) {
-      setAiFormError('Please enter a valid phone number.');
+    if (!/^[6-9]\d{9}$/.test(aiPhone.replace(/\D/g, ''))) {
+      setAiFormError('Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.');
       return;
     }
     if (!isMeaningfulText(aiJobTitle)) {
@@ -1461,29 +1461,29 @@ const LandingPage = () => {
 
                 <div>
                   <div style={{ display: 'inline-block', background: '#e0f2fe', color: '#0284c7', padding: '0.35rem 0.85rem', borderRadius: '50px', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '1.25rem' }}>
-                    PRO EXPORT
+                    PREMIUM PLAN
                   </div>
                   <h3 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.5rem' }}>
-                    Without Watermark
+                    Premium Resume Plan
                   </h3>
                   <p style={{ color: '#64748b', fontSize: '0.88rem', margin: '0 0 1.5rem', lineHeight: 1.5 }}>
-                    Clean, recruiter-vetted vector PDF ready for job applications.
+                    Complete career toolkit: exclusive templates, AI improvements, ATS insights &amp; clean exports.
                   </p>
 
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '2rem' }}>
                     <span style={{ fontSize: '3rem', fontWeight: 900, color: '#0284c7', letterSpacing: '-0.02em', lineHeight: 1 }}>
                       {premiumPriceDisplay}
                     </span>
-                    <span style={{ color: '#94a3b8', fontSize: '0.9rem', fontWeight: 600 }}>/ one-time export</span>
+                    <span style={{ color: '#94a3b8', fontSize: '0.9rem', fontWeight: 600 }}>/ full access</span>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '2.5rem' }}>
                     {[
-                      '100% Clean PDF — Zero Watermark',
-                      'Recruiter-Grade High Resolution Vector Output',
-                      'Full AI Bullet & Summary Optimizer',
-                      '98% ATS Compatibility Score',
-                      'Instant PDF Download'
+                      'Exclusive Premium Templates (Executive, Enhancv & More)',
+                      'Advanced ATS Optimization & Keyword Gap Analysis',
+                      'AI Resume & Bullet Improver (Review Before Applying)',
+                      'Multiple Watermark-Free PDF Downloads & Versions',
+                      'Premium Fonts, Colors & Layout Customization'
                     ].map((feat, idx) => (
                       <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.9rem', color: '#0f172a', fontWeight: 700 }}>
                         <CheckCircle2 size={18} color="#0284c7" style={{ flexShrink: 0 }} />
@@ -1499,7 +1499,7 @@ const LandingPage = () => {
                   onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
                   onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
                 >
-                  Get Clean Resume ({premiumPriceDisplay}) <ArrowRight size={16} />
+                  Upgrade to Premium ({premiumPriceDisplay}) <ArrowRight size={16} />
                 </button>
               </motion.div>
 
@@ -1683,15 +1683,25 @@ const LandingPage = () => {
                   </div>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Email Address *</label>
-                    <input type="email" required placeholder="e.g. priya@example.com" value={aiEmail} onChange={e => setAiEmail(e.target.value)}
-                      style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.92rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = '#0ea5e9'} onBlur={e => e.target.style.borderColor = '#e2e8f0'} />
+                    <input type="email" required placeholder="e.g. priya@example.com" value={aiEmail} onChange={e => { setAiEmail(e.target.value); setAiFormError(''); }}
+                      style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '12px', border: `2px solid ${aiEmail.trim() && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(aiEmail.trim()) ? '#ef4444' : '#e2e8f0'}`, fontSize: '0.92rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = '#0ea5e9'} onBlur={e => e.target.style.borderColor = '#e2e8f0'} />
+                    {aiEmail.trim() && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(aiEmail.trim()) && (
+                      <span style={{ display: 'block', marginTop: '0.25rem', fontSize: '0.75rem', fontWeight: 700, color: '#dc2626' }}>
+                        Please enter a valid email address.
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Phone Number *</label>
-                    <input type="tel" required placeholder="e.g. +91 98765 43210" value={aiPhone} onChange={e => setAiPhone(e.target.value)}
-                      style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.92rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = '#0ea5e9'} onBlur={e => e.target.style.borderColor = '#e2e8f0'} />
+                    <input type="tel" required maxLength={10} placeholder="e.g. 9876543210" value={aiPhone} onChange={e => { setAiPhone(e.target.value.replace(/\D/g, '').slice(0, 10)); setAiFormError(''); }}
+                      style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '12px', border: `2px solid ${aiPhone && !/^[6-9]\d{9}$/.test(aiPhone) ? '#ef4444' : '#e2e8f0'}`, fontSize: '0.92rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = '#0ea5e9'} onBlur={e => e.target.style.borderColor = '#e2e8f0'} />
+                    {aiPhone && !/^[6-9]\d{9}$/.test(aiPhone) && (
+                      <span style={{ display: 'block', marginTop: '0.25rem', fontSize: '0.75rem', fontWeight: 700, color: '#dc2626' }}>
+                        Enter a 10-digit number starting with 6–9.
+                      </span>
+                    )}
                   </div>
                   <div>
                     <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Location</label>

@@ -840,27 +840,78 @@ export const EditorShell = ({
               
               {/* Scores Card */}
               <div style={{ background: 'linear-gradient(135deg, #0f172a, #1e293b)', color: 'white', padding: '1rem', borderRadius: '12px', boxShadow: '0 4px 14px rgba(0,0,0,0.15)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <div>
-                    <div style={{ fontSize: '0.7rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 800 }}>Resume Quality Score</div>
-                    <div style={{ fontSize: '1.75rem', fontWeight: 900, color: '#34d399' }}>95%</div>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#a7f3d0' }}>Excellent Quality</div>
-                  </div>
-                  <div style={{ width: 45, height: 45, borderRadius: '50%', border: '3.5px solid #34d399', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.9rem', fontWeight: 900 }}>
-                    95
-                  </div>
-                </div>
+                  {(() => {
+                    const p = formData?.personalInfo || {};
+                    const hasContact = Boolean(p.name?.trim() && p.email?.trim() && p.phone?.trim());
+                    const hasSummary = Boolean((formData?.summary || p.summary || '').trim().length >= 30);
+                    const validExp = (formData?.experience || []).filter(e => e?.title?.trim() || e?.role?.trim() || e?.company?.trim());
+                    const validEdu = (formData?.education || []).filter(e => e?.degree?.trim() || e?.institution?.trim() || e?.school?.trim());
+                    const skillCount = [
+                      ...(formData?.skills?.programming || []),
+                      ...(formData?.skills?.frameworks || []),
+                      ...(formData?.skills?.databases || []),
+                      ...(Array.isArray(formData?.skills) ? formData.skills : [])
+                    ].filter(Boolean).length;
+                    const hasProjectsOrCerts = (formData?.projects?.length || 0) > 0 || (formData?.certificates?.length || 0) > 0;
 
-                <div style={{ borderTop: '1px solid #334155', paddingTop: '0.75rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '0.35rem' }}>
-                    <span style={{ color: '#cbd5e1' }}>ATS Compatibility Score:</span>
-                    <span style={{ fontWeight: 900, color: '#38bdf8' }}>92%</span>
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px', fontSize: '0.68rem', color: '#94a3b8' }}>
-                    <span style={{ background: '#334155', padding: '2px 6px', borderRadius: '4px' }}>Keywords: Good</span>
-                    <span style={{ background: '#334155', padding: '2px 6px', borderRadius: '4px' }}>Format: Excellent</span>
-                  </div>
-                </div>
+                    let score = 0;
+                    if (hasContact) score += 15;
+                    else if (p.name?.trim()) score += 8;
+                    if (hasSummary) score += 15;
+                    if (validExp.length >= 2) score += 30;
+                    else if (validExp.length === 1) score += 20;
+                    if (validEdu.length > 0) score += 15;
+                    if (skillCount >= 4) score += 15;
+                    else if (skillCount > 0) score += 8;
+                    if (hasProjectsOrCerts) score += 10;
+
+                    const qualityScore = Math.min(100, score);
+                    const atsScore = Math.min(98, Math.max(15, Math.round(qualityScore * 0.96)));
+                    const scoreColor = qualityScore >= 80 ? '#34d399' : qualityScore >= 50 ? '#fbbf24' : '#f87171';
+                    const qualityLabel = qualityScore >= 80 ? 'Excellent Quality' : qualityScore >= 50 ? 'Good Progress' : 'Needs Improvement';
+                    const keywordsLabel = skillCount >= 4 ? 'Strong' : skillCount > 0 ? 'Fair' : 'Missing';
+
+                    const missing = [];
+                    if (!hasSummary) missing.push('Add a Professional Summary (30+ chars)');
+                    if (validExp.length === 0) missing.push('Add Work Experience');
+                    if (validEdu.length === 0) missing.push('Add Education details');
+                    if (skillCount < 3) missing.push('Add at least 3–5 relevant Skills');
+                    if (!hasProjectsOrCerts) missing.push('Add Projects or Certifications');
+
+                    return (
+                      <>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                          <div>
+                            <div style={{ fontSize: '0.7rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 800 }}>Resume Quality Score</div>
+                            <div style={{ fontSize: '1.75rem', fontWeight: 900, color: scoreColor }}>{qualityScore}%</div>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: scoreColor }}>{qualityLabel}</div>
+                          </div>
+                          <div style={{ width: 45, height: 45, borderRadius: '50%', border: `3.5px solid ${scoreColor}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.9rem', fontWeight: 900 }}>
+                            {qualityScore}
+                          </div>
+                        </div>
+
+                        <div style={{ borderTop: '1px solid #334155', paddingTop: '0.75rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '0.35rem' }}>
+                            <span style={{ color: '#cbd5e1' }}>ATS Compatibility Score:</span>
+                            <span style={{ fontWeight: 900, color: '#38bdf8' }}>{atsScore}%</span>
+                          </div>
+                          <div style={{ display: 'flex', gap: '6px', fontSize: '0.68rem', color: '#94a3b8', marginBottom: missing.length > 0 ? '0.65rem' : 0 }}>
+                            <span style={{ background: '#334155', padding: '2px 6px', borderRadius: '4px' }}>Keywords: {keywordsLabel}</span>
+                            <span style={{ background: '#334155', padding: '2px 6px', borderRadius: '4px' }}>Format: ATS-Friendly</span>
+                          </div>
+                          {missing.length > 0 && (
+                            <div style={{ borderTop: '1px solid #334155', paddingTop: '0.55rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                              <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase' }}>Recommended Improvements:</div>
+                              {missing.map((item, i) => (
+                                <div key={i} style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>• {item}</div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    );
+                  })()}
               </div>
 
             </div>
@@ -1060,6 +1111,7 @@ export const EditorShell = ({
           templateId: currentTplObj.name
         }}
         atsScore={92}
+        hideFreeOption={Boolean(currentTplObj?.isPremium)}
         onEdit={() => setShowDownloadWorkflowModal(false)}
         onNavigateHome={() => navigate('/')}
       />

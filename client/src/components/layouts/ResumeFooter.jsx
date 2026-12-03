@@ -12,7 +12,10 @@ const ResumeFooter = () => {
   const navigate = useNavigate();
 
   const handleRemoveClick = () => {
-    // Trigger download workflow modal via custom event instead of navigating to /plans
+    if (window.location.pathname.includes('industry-examples')) {
+      navigate('/plans');
+      return;
+    }
     const event = new CustomEvent('open-download-workflow');
     window.dispatchEvent(event);
   };

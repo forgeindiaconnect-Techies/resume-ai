@@ -2325,7 +2325,7 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
 
           {/* Canva A4 paper canvas sheet preview */}
           <div className="builder-preview-container">
-            <div className="no-print" style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.5rem' }}>
+            <div className="no-print" style={{ width: '100%', display: 'flex', justifyContent: 'center', marginBottom: '0.5rem', flexShrink: 0 }}>
               <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', background: 'white', padding: '0.2rem 0.65rem', borderRadius: '999px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
                 {pageCount} {pageCount === 1 ? 'Page' : 'Pages'} (A4)
               </span>
@@ -2336,7 +2336,7 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
               className="print-paper-sheet"
               style={{ 
                 width: '210mm', 
-                minHeight: '297mm',
+                minHeight: `${Math.max(1, pageCount) * 297}mm`,
                 boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
                 borderRadius: '2px',
                 overflow: 'visible',
@@ -2350,7 +2350,9 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
                 flexDirection: 'column'
               }}
             >
-              {renderLayout()}
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: '297mm' }}>
+                {renderLayout()}
+              </div>
               <ResumeFooter />
 
               {/* Visual A4 Page Break Dividers (hidden when printing/exporting PDF) */}

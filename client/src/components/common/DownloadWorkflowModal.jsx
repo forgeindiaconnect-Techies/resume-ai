@@ -14,7 +14,8 @@ const DownloadWorkflowModal = ({
   formData,
   atsScore,
   onEdit,
-  onNavigateHome
+  onNavigateHome,
+  hideFreeOption = false
 }) => {
   const navigate = useNavigate();
   // Steps: 'review' -> 'email' -> 'plan' -> 'progress' -> 'success' | 'error'
@@ -324,6 +325,9 @@ const DownloadWorkflowModal = ({
             }
 
             setProgress(60);
+            if (selectedPlan === "no_watermark") {
+              localStorage.setItem("user_premium", "true");
+            }
 
             // 4. Save Download Record in MongoDB
             await fetch(`${API_BASE_URL}/downloads`, {
@@ -564,6 +568,7 @@ const DownloadWorkflowModal = ({
                 <label style={{ fontSize: '0.78rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase', display: 'block', marginBottom: '-0.5rem' }}>SELECT YOUR PLAN</label>
                 
                 {/* 1. Free Watermarked Option */}
+                {!hideFreeOption && (
                 <div 
                   onClick={() => setSelectedPlan('free_watermark')}
                   style={{ 
@@ -579,6 +584,7 @@ const DownloadWorkflowModal = ({
                   </div>
                   <div style={{ fontWeight: 900, fontSize: '1rem', color: '#15803d', background: '#dcfce7', padding: '4px 12px', borderRadius: '50px' }}>FREE</div>
                 </div>
+                )}
 
                 {/* 2. Premium No Watermark Option */}
                 <div 
@@ -592,8 +598,8 @@ const DownloadWorkflowModal = ({
                 >
                   <div style={{ position: 'absolute', top: '-10px', right: '15px', background: '#0ea5e9', color: 'white', padding: '2px 10px', borderRadius: '10px', fontSize: '0.7rem', fontWeight: 800 }}>RECOMMENDED</div>
                   <div>
-                    <h4 style={{ margin: '0 0 0.25rem', fontSize: '1.1rem', color: selectedPlan === 'no_watermark' ? '#0ea5e9' : '#334155', fontWeight: 800 }}>Resume without Watermark</h4>
-                    <p style={{ margin: 0, fontSize: '0.85rem', color: selectedPlan === 'no_watermark' ? '#0284c7' : '#64748b', fontWeight: 500 }}>High-res PDF, No Watermark</p>
+                    <h4 style={{ margin: '0 0 0.25rem', fontSize: '1.1rem', color: selectedPlan === 'no_watermark' ? '#0ea5e9' : '#334155', fontWeight: 800 }}>Premium Resume Plan</h4>
+                    <p style={{ margin: 0, fontSize: '0.82rem', color: selectedPlan === 'no_watermark' ? '#0284c7' : '#64748b', fontWeight: 500 }}>Watermark-free PDFs, Premium Templates, AI Optimizer &amp; ATS Insights</p>
                   </div>
                   <div style={{ fontWeight: 900, fontSize: '1.3rem', color: selectedPlan === 'no_watermark' ? '#0ea5e9' : '#0f172a' }}>₹{premiumPrice}</div>
                 </div>
@@ -680,8 +686,8 @@ const DownloadWorkflowModal = ({
                     <p style={{ margin: 0, fontSize: '0.9rem', color: '#334155', lineHeight: 1.6, fontWeight: 500 }}>
                       Your high-resolution PDF has been downloaded as:
                     </p>
-                    <div style={{ background: 'white', border: '1px solid #cbd5e1', padding: '0.65rem 1rem', borderRadius: '8px', fontWeight: 800, color: '#0284c7', fontSize: '0.85rem', marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <FileText size={16} /> {customFilename}
+                    <div style={{ background: 'white', border: '1px solid #cbd5e1', padding: '0.65rem 1rem', borderRadius: '8px', fontWeight: 800, color: '#0284c7', fontSize: '0.85rem', marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', wordBreak: 'break-all', overflowWrap: 'anywhere' }}>
+                      <FileText size={16} style={{ flexShrink: 0 }} /> <span>{customFilename}</span>
                     </div>
                   </div>
                 </div>
