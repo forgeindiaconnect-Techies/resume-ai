@@ -2434,9 +2434,12 @@ const IndustryExamples = () => {
     const sections = [
       { id: 'summary', title: 'Summary', enabled: true },
       { id: 'experience', title: 'Experience', enabled: true },
+      { id: 'projects', title: 'Projects', enabled: true },
       { id: 'education', title: 'Education', enabled: true },
       { id: 'skills', title: 'Skills', enabled: true },
       { id: 'certifications', title: 'Certifications', enabled: true },
+      { id: 'achievements', title: 'Achievements', enabled: true },
+      { id: 'languages', title: 'Languages', enabled: true },
     ];
 
     // Transform currentResumeData into the EXACT shape expected by Editor's previewData
@@ -2462,7 +2465,15 @@ const IndustryExamples = () => {
         institution: e.institution || e.school || '',
         tenure: e.tenure || e.year || ''
       })),
-      projects: [],
+      projects: (currentResumeData.projects && currentResumeData.projects.length > 0)
+        ? currentResumeData.projects
+        : [
+            {
+              name: `${activeRole.title} Core Initiative`,
+              tech: (currentResumeData.skills?.programming || []).slice(0, 3).join(', ') || 'Cross-Functional Delivery',
+              desc: `Designed and delivered a high-impact ${activeRole.title.toLowerCase()} solution improving operational efficiency by 30%.`
+            }
+          ],
       training: (currentResumeData.certificates || currentResumeData.training || []).map(c => ({
         title: c.name || c.title || '',
         org: c.organization || c.org || '',
@@ -2474,8 +2485,15 @@ const IndustryExamples = () => {
         org: c.organization || c.org || '',
         year: c.year || ''
       })),
-      languagesList: (currentResumeData.languagesList || []).map(l => `${l.name}${l.level ? ' (' + l.level + ')' : ''}`).filter(Boolean),
-      achievements: currentResumeData.achievements || [],
+      languagesList: (currentResumeData.languagesList && currentResumeData.languagesList.length > 0)
+        ? currentResumeData.languagesList.map(l => `${l.name}${l.level ? ' (' + l.level + ')' : ''}`).filter(Boolean)
+        : ['English (Fluent)', 'Hindi (Native)'],
+      achievements: (currentResumeData.achievements && currentResumeData.achievements.length > 0)
+        ? currentResumeData.achievements
+        : [
+            `Recognized as Top Performer in ${activeRole.title} for exceeding quarterly KPIs and delivery milestones.`,
+            'Mentored junior team members and standardized best-practice documentation across teams.'
+          ],
       signature: currentResumeData.signature
     };
 

@@ -7,6 +7,7 @@ import { API_BASE_URL } from "../../config/api";
 const AdminPayments = () => {
   const [payments, setPayments] = useState([]);
   const [search, setSearch] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [clearing, setClearing] = useState(false);
 
@@ -148,15 +149,46 @@ const AdminPayments = () => {
               )}
             </div>
 
-            {/* Search */}
-            <div className="admin-search-box">
-              <Search size={18} />
-              <input
-                type="text"
-                placeholder="Search user, email, plan or payment ID..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+            {/* Search & Filter */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem", marginBottom: "1rem" }}>
+              <div className="admin-search-box" style={{ marginBottom: 0, flex: "1 1 280px" }}>
+                <Search size={18} />
+                <input
+                  type="text"
+                  placeholder="Search user, email, plan or payment ID..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                {[
+                  { key: "all", label: "All" },
+                  { key: "free", label: "Free – ₹0" },
+                  { key: "paid", label: "Paid – ₹199" }
+                ].map((tab) => {
+                  const active = paymentFilter === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setPaymentFilter(tab.key)}
+                      style={{
+                        padding: "0.5rem 0.95rem",
+                        borderRadius: "8px",
+                        border: active ? "1.5px solid #0284c7" : "1px solid #cbd5e1",
+                        background: active ? "#e0f2fe" : "#ffffff",
+                        color: active ? "#0284c7" : "#475569",
+                        fontWeight: active ? 700 : 600,
+                        fontSize: "0.85rem",
+                        cursor: "pointer"
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Table */}
@@ -184,7 +216,14 @@ const AdminPayments = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredPayments.map((item) => (
+                      {filteredPayments
+                        .filter((item) => {
+                          const amt = Number(item.amount ?? 0);
+                          if (paymentFilter === "free") return amt === 0;
+                          if (paymentFilter === "paid") return amt > 0;
+                          return true;
+                        })
+                        .map((item) => (
                         <tr key={item._id}>
                           <td>
                             <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.88rem" }}>

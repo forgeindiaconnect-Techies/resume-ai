@@ -6,6 +6,7 @@ import { API_BASE_URL } from "../../config/api";
 
 const AdminPlans = () => {
   const [plans, setPlans] = useState([]);
+  const [liveStats, setLiveStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editingPlan, setEditingPlan] = useState(null);
   const [editName, setEditName] = useState("");
@@ -20,12 +21,40 @@ const AdminPlans = () => {
       const token = localStorage.getItem("adminToken");
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-      const response = await fetch(
-        `${API_BASE_URL}/download-plans`,
-        { headers }
-      );
+      const [response, downloadsRes, paymentsRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/download-plans`, { headers, cache: "no-store" }),
+        fetch(`${API_BASE_URL}/downloads`, { headers, cache: "no-store" }).catch(() => null),
+        fetch(`${API_BASE_URL}/payments`, { headers, cache: "no-store" }).catch(() => null)
+      ]);
 
       const data = await response.json();
+      let computedStats = null;
+      if (downloadsRes && downloadsRes.ok) {
+        const dData = await downloadsRes.json();
+        const list = dData.downloads || dData.data || (Array.isArray(dData) ? dData : []);
+        const withWm = list.filter(d => d.downloadType !== "no_watermark").length;
+        const withoutWm = list.filter(d => d.downloadType === "no_watermark").length;
+        computedStats = {
+          totalDownloads: list.length,
+          withWatermarkCount: withWm,
+          withoutWatermarkCount: withoutWm,
+          totalRevenue: 0
+        };
+      }
+      if (paymentsRes && paymentsRes.ok) {
+        const pData = await paymentsRes.json();
+        const plist = pData.payments || pData.data || (Array.isArray(pData) ? pData : []);
+        const rev = plist
+          .filter(p => ["paid", "captured", "success", "completed"].includes(String(p.status || "").toLowerCase()))
+          .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        computedStats = {
+          ...(computedStats || {}),
+          totalRevenue: rev
+        };
+      }
+      if (computedStats) {
+        setLiveStats(computedStats);
+      }
 
       console.log("PLANS API:", data);
 
@@ -65,23 +94,27 @@ const AdminPlans = () => {
 
   useEffect(() => {
     fetchPlans();
+    const interval = setInterval(fetchPlans, 15000);
+    return () => clearInterval(interval);
   }, []);
 
-  const totalRevenue = plans.reduce(
+  const totalRevenue = liveStats?.totalRevenue ?? plans.reduce(
     (sum, plan) => sum + Number(plan.revenue || 0),
     0
   );
 
-  const totalDownloads = plans.reduce(
+  const totalDownloads = liveStats?.totalDownloads ?? plans.reduce(
     (sum, plan) => sum + Number(plan.downloadCount || 0),
     0
   );
 
   const watermarkDownloads =
-    plans.find(plan => plan.key === "watermarked" || plan.key === "free_watermark" || !plan.watermarkRemoval)?.downloadCount || 0;
+    liveStats?.withWatermarkCount ??
+    (plans.find(plan => plan.key === "watermarked" || plan.key === "free_watermark" || !plan.watermarkRemoval)?.downloadCount || 0);
 
   const noWatermarkDownloads =
-    plans.find(plan => plan.key === "no_watermark" || plan.watermarkRemoval)?.downloadCount || 0;
+    liveStats?.withoutWatermarkCount ??
+    (plans.find(plan => plan.key === "no_watermark" || plan.watermarkRemoval)?.downloadCount || 0);
 
   return (
     <div className="admin-layout">
@@ -116,25 +149,25 @@ const AdminPlans = () => {
               </button>
             </div>
 
-            <div className="admin-stats-grid" style={{ marginBottom: "24px" }}>
-              <div style={{ background: "white", padding: "18px 20px", borderRadius: "12px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-                <h4 style={{ margin: "0 0 8px 0", color: "#64748b", fontSize: "13px", fontWeight: "600" }}>Total Revenue</h4>
-                <h2 style={{ margin: 0, fontSize: "24px", color: "#0f172a" }}>₹{totalRevenue}</h2>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "12px", marginBottom: "20px" }}>
+              <div style={{ background: "white", padding: "12px 14px", borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+                <h4 style={{ margin: "0 0 4px 0", color: "#64748b", fontSize: "12px", fontWeight: "600" }}>Total Revenue</h4>
+                <h2 style={{ margin: 0, fontSize: "20px", color: "#0f172a" }}>₹{totalRevenue}</h2>
               </div>
 
-              <div style={{ background: "white", padding: "18px 20px", borderRadius: "12px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-                <h4 style={{ margin: "0 0 8px 0", color: "#64748b", fontSize: "13px", fontWeight: "600" }}>Total Downloads</h4>
-                <h2 style={{ margin: 0, fontSize: "24px", color: "#0f172a" }}>{totalDownloads}</h2>
+              <div style={{ background: "white", padding: "12px 14px", borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+                <h4 style={{ margin: "0 0 4px 0", color: "#64748b", fontSize: "12px", fontWeight: "600" }}>Total Downloads</h4>
+                <h2 style={{ margin: 0, fontSize: "20px", color: "#0f172a" }}>{totalDownloads}</h2>
               </div>
 
-              <div style={{ background: "white", padding: "18px 20px", borderRadius: "12px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-                <h4 style={{ margin: "0 0 8px 0", color: "#64748b", fontSize: "13px", fontWeight: "600" }}>With Watermark</h4>
-                <h2 style={{ margin: 0, fontSize: "24px", color: "#0ea5e9" }}>{watermarkDownloads}</h2>
+              <div style={{ background: "white", padding: "12px 14px", borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+                <h4 style={{ margin: "0 0 4px 0", color: "#64748b", fontSize: "12px", fontWeight: "600" }}>With Watermark</h4>
+                <h2 style={{ margin: 0, fontSize: "20px", color: "#0ea5e9" }}>{watermarkDownloads}</h2>
               </div>
 
-              <div style={{ background: "white", padding: "18px 20px", borderRadius: "12px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-                <h4 style={{ margin: "0 0 8px 0", color: "#64748b", fontSize: "13px", fontWeight: "600" }}>Without Watermark</h4>
-                <h2 style={{ margin: 0, fontSize: "24px", color: "#0ea5e9" }}>{noWatermarkDownloads}</h2>
+              <div style={{ background: "white", padding: "12px 14px", borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+                <h4 style={{ margin: "0 0 4px 0", color: "#64748b", fontSize: "12px", fontWeight: "600" }}>Without Watermark</h4>
+                <h2 style={{ margin: 0, fontSize: "20px", color: "#0ea5e9" }}>{noWatermarkDownloads}</h2>
               </div>
             </div>
 

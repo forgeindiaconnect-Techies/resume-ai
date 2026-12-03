@@ -34,6 +34,7 @@ const AdminSettings = () => {
           headers: {
             Authorization: `Bearer ${token}`,
           },
+          timeout: 8000,
         }
       );
 
@@ -81,10 +82,6 @@ const AdminSettings = () => {
     }
   };
 
-  if (loading) {
-    return <div className="admin-page">Loading settings...</div>;
-  }
-
   return (
     <div className="admin-layout">
       <AdminSidebar />
@@ -99,6 +96,12 @@ const AdminSettings = () => {
         </div>
         <Settings size={25} />
       </div>
+
+      {loading && (
+        <div style={{ padding: "0.75rem 1rem", marginBottom: "1rem", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", color: "#64748b", fontSize: "0.88rem", fontWeight: 600 }}>
+          Loading latest settings...
+        </div>
+      )}
 
       {/* Website Settings */}
       <div className="settings-card">

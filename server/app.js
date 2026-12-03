@@ -62,6 +62,7 @@ app.use("/api", industryRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/user-sessions", sessionRoutes);
 app.use("/api/resume-analysis", resumeAnalysisRoutes);
+app.use("/api/feedback", require("./routes/feedbackRoutes"));
 
 // Home Route
 app.get("/", (req, res) => {

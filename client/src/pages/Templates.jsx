@@ -20,18 +20,26 @@ const Templates = () => {
     'Modern'
   ];
 
+  const fallbackTemplates = [
+    { _id: 'modern', name: 'Modern', category: 'Modern', description: 'Clean, contemporary layout with bold section headers and balanced spacing.' },
+    { _id: 'professional', name: 'Professional', category: 'Professional', description: 'Classic corporate structure ideal for management, finance, and consulting.' },
+    { _id: 'creative', name: 'Creative', category: 'Creative', description: 'Expressive accent styling tailored for design, marketing, and product roles.' },
+    { _id: 'enhancv', name: 'Enhancv', category: 'Modern', description: 'High-impact two-column layout with skills, achievements, and QR support.' },
+    { _id: 'minimal', name: 'Minimal', category: 'Minimal', description: 'Distraction-free, typography-first design for maximum ATS readability.' },
+    { _id: 'executive', name: 'Executive', category: 'Professional', description: 'Authoritative senior-level format highlighting leadership and key impact.' }
+  ];
+
   useEffect(() => {
     const fetchTemplatesData = async () => {
       try {
         const res = await getTemplates();
-        if (res.data && res.data.templates) {
+        if (res.data && Array.isArray(res.data.templates) && res.data.templates.length > 0) {
           setTemplates(res.data.templates);
         } else {
-          setTemplates([]);
+          setTemplates(fallbackTemplates);
         }
-      } catch (error) {
-        console.error('Error fetching templates:', error);
-        setTemplates([]);
+      } catch (err) {
+        setTemplates(fallbackTemplates);
       } finally {
         setLoading(false);
       }

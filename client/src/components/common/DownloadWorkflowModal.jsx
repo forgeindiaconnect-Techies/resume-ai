@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, AlertTriangle, Download, FileText, X, RefreshCw, Mail, CreditCard } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Download, FileText, X, RefreshCw, Mail, CreditCard, Star } from 'lucide-react';
 import { generateProfessionalFilename, exportResumeToPdf } from '../../utils/pdfExport';
 import { trackEvent } from '../../utils/sessionTracker';
 import { useNavigate } from 'react-router-dom';
@@ -27,6 +27,48 @@ const DownloadWorkflowModal = ({
   const [loadingPayment, setLoadingPayment] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState('no_watermark');
   const [downloadPlans, setDownloadPlans] = useState([]);
+
+  // Feedback State
+  const [feedbackRating, setFeedbackRating] = useState(0);
+  const [feedbackHover, setFeedbackHover] = useState(0);
+  const [feedbackComment, setFeedbackComment] = useState('');
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
+  const [feedbackError, setFeedbackError] = useState('');
+
+  const handleFeedbackSubmit = async (e) => {
+    e.preventDefault();
+    setFeedbackError('');
+    if (feedbackRating < 1 || feedbackRating > 5) {
+      setFeedbackError('Please select a star rating (1 to 5).');
+      return;
+    }
+    try {
+      setFeedbackSubmitting(true);
+      const resumeId = formData?._id || localStorage.getItem('activeResumeSessionId') || '';
+      const res = await fetch(`${API_BASE_URL}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rating: feedbackRating,
+          comment: feedbackComment,
+          email: email.trim().toLowerCase(),
+          resumeId,
+          guestId: localStorage.getItem('guestId') || ''
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setFeedbackError(data.message || 'Unable to submit feedback.');
+        return;
+      }
+      setFeedbackSubmitted(true);
+    } catch (err) {
+      setFeedbackError('Network error while submitting feedback. Please try again.');
+    } finally {
+      setFeedbackSubmitting(false);
+    }
+  };
 
   const premiumPlanObj = downloadPlans.find(p => p.key === "no_watermark" || p.watermarkRemoval);
   const premiumPrice = premiumPlanObj ? premiumPlanObj.price : 199;
@@ -193,9 +235,6 @@ const DownloadWorkflowModal = ({
           });
 
           setStep('success');
-          setTimeout(() => {
-            onClose();
-          }, 2500);
         }
       } catch (error) {
         console.error("Free download error:", error);
@@ -348,7 +387,6 @@ const DownloadWorkflowModal = ({
       const rzp = new window.Razorpay(options);
       rzp.on("payment.failed", function (response) {
         console.error("Razorpay Payment Failed:", response.error);
-        alert(`Payment failed: ${response.error?.description || "Transaction was declined"}`);
         setLoadingPayment(false);
       });
 
@@ -451,8 +489,23 @@ const DownloadWorkflowModal = ({
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     placeholder="Enter your email address (e.g. name@example.com)"
-                    style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '0.95rem', fontWeight: 600, color: '#0f172a', outline: 'none', boxSizing: 'border-box' }}
+                    style={{
+                      width: '100%',
+                      padding: '0.75rem 1rem',
+                      borderRadius: '10px',
+                      border: `1.5px solid ${email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? '#ef4444' : '#cbd5e1'}`,
+                      fontSize: '0.95rem',
+                      fontWeight: 600,
+                      color: '#0f172a',
+                      outline: 'none',
+                      boxSizing: 'border-box'
+                    }}
                   />
+                  {email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && (
+                    <span style={{ display: 'block', marginTop: '0.35rem', fontSize: '0.78rem', fontWeight: 700, color: '#dc2626' }}>
+                      Please enter a valid email address (e.g. name@example.com).
+                    </span>
+                  )}
                 </div>
                 <div>
                   <label style={{ fontSize: '0.78rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase', display: 'block', marginBottom: '0.4rem' }}>PDF File Name</label>
@@ -474,8 +527,8 @@ const DownloadWorkflowModal = ({
                 </button>
                 <button
                   onClick={() => {
-                    if (!email || !email.includes('@')) {
-                      alert('Please enter a valid email address.');
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+                      alert('Please enter a valid email address (e.g. name@example.com).');
                       return;
                     }
                     setStep('plan');
@@ -598,16 +651,16 @@ const DownloadWorkflowModal = ({
 
           {/* STEP 5: SUCCESS SCREEN */}
           {step === 'success' && (
-            <div style={{ padding: '2.5rem 2rem' }}>
-              <div style={{ width: 65, height: 65, borderRadius: '50%', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
-                <CheckCircle2 size={36} />
-              </div>
-              <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-                <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.4rem', fontWeight: 900, color: '#0f172a' }}>Payment & Download Successful! 🎉</h3>
+            <div style={{ padding: '1.25rem 1.5rem', maxHeight: '88vh', overflowY: 'auto', boxSizing: 'border-box' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.6rem', marginBottom: '0.85rem' }}>
+                <div style={{ width: 38, height: 38, borderRadius: '50%', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <CheckCircle2 size={22} />
+                </div>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 900, color: '#0f172a' }}>Payment & Download Successful! 🎉</h3>
               </div>
 
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '1.5rem', marginBottom: '2rem', textAlign: 'left' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0.9rem 1rem', marginBottom: '0.9rem', textAlign: 'left' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem' }}>
                     <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Company Name</span>
                     <span style={{ fontSize: '0.95rem', color: '#0f172a', fontWeight: 900 }}>Forge India Connect</span>
@@ -632,6 +685,57 @@ const DownloadWorkflowModal = ({
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* User Star Rating & Feedback Section */}
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1rem 1.25rem', marginBottom: '1.25rem', textAlign: 'left' }}>
+                {feedbackSubmitted ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#059669', fontWeight: 800, fontSize: '0.9rem' }}>
+                    <CheckCircle2 size={18} /> Thank you! Your {feedbackRating}-star feedback has been saved.
+                  </div>
+                ) : (
+                  <form onSubmit={handleFeedbackSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a' }}>Rate your experience</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const active = (feedbackHover || feedbackRating) >= star;
+                          return (
+                            <button
+                              key={star}
+                              type="button"
+                              onClick={() => { setFeedbackRating(star); setFeedbackError(''); }}
+                              onMouseEnter={() => setFeedbackHover(star)}
+                              onMouseLeave={() => setFeedbackHover(0)}
+                              aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+                              style={{ background: 'none', border: 'none', padding: '2px', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                            >
+                              <Star size={22} fill={active ? '#f59e0b' : 'none'} color={active ? '#f59e0b' : '#cbd5e1'} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <textarea
+                      rows={2}
+                      maxLength={1000}
+                      placeholder="Share your feedback or review (optional)..."
+                      value={feedbackComment}
+                      onChange={(e) => setFeedbackComment(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.84rem', resize: 'vertical', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }}
+                    />
+                    {feedbackError && (
+                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#dc2626' }}>{feedbackError}</span>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={feedbackSubmitting}
+                      style={{ alignSelf: 'flex-end', padding: '0.5rem 1rem', borderRadius: '8px', border: 'none', background: '#0f172a', color: 'white', fontWeight: 800, fontSize: '0.82rem', cursor: feedbackSubmitting ? 'wait' : 'pointer' }}
+                    >
+                      {feedbackSubmitting ? 'Submitting...' : 'Submit Feedback'}
+                    </button>
+                  </form>
+                )}
               </div>
 
               <div style={{ display: 'flex', gap: '1rem' }}>

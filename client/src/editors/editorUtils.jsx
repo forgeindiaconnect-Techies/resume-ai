@@ -466,8 +466,10 @@ export const EditorShell = ({
             <button
               onClick={() => {
                 const isCompact = spacingDensity === 'compact';
-                const newBodySize = isCompact ? 14 : 11.5;
-                const newHeadingSize = isCompact ? 24 : 19;
+                const sheet = document.getElementById('resume-preview-sheet');
+                const overflowsOnePage = sheet ? sheet.scrollHeight > 1130 : false;
+                const newBodySize = isCompact ? 13 : (overflowsOnePage ? 11 : Math.max(bodySize || 13, 13));
+                const newHeadingSize = isCompact ? 24 : (overflowsOnePage ? 19 : Math.max(headingSize || 24, 24));
                 const newDensity = isCompact ? 'normal' : 'compact';
 
                 if (onSettingsChange) {
@@ -949,6 +951,8 @@ export const EditorShell = ({
             id="resume-preview-sheet"
             className="print-paper-sheet"
             style={{ 
+              width: '210mm',
+              minHeight: '297mm',
               transform: `scale(${zoomLevel})`, 
               transformOrigin: 'top center',
               transition: 'transform 0.15s ease-out',
@@ -961,7 +965,9 @@ export const EditorShell = ({
               flexDirection: 'column'
             }}
           >
-            {renderedPreview}
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: '297mm' }}>
+              {renderedPreview}
+            </div>
             <ResumeFooter />
           </div>
         </div>

@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   User, Briefcase, GraduationCap, Award, Code, Save, 
   Download, Sparkles, Plus, Trash2, ChevronRight, ChevronLeft, ArrowLeft, Check, Palette, Type, ZoomIn, ZoomOut, Link2,
-  AlertTriangle, Eye, Settings2, ShieldCheck, FileText, CheckCircle2
+  AlertTriangle, Eye, Settings2, ShieldCheck, FileText, CheckCircle2, Undo2, Redo2
 } from 'lucide-react';
 import ModernResumeTemplate from '../components/builder/ModernResumeTemplate';
 import ProfessionalLayout from '../components/layouts/ProfessionalLayout';
@@ -251,6 +251,41 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
     setEnabledSections(['Personal', ...items.map(s => s.id), 'Preview']);
   };
 
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [sidebarWidth, setSidebarWidth] = useState(260);
+  const [formWidth, setFormWidth] = useState(440);
+  const [pageCount, setPageCount] = useState(1);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const historyRef = React.useRef({ past: [], future: [], current: null, isRestoring: false });
+
+  const startResize = (panel, startEvent) => {
+    startEvent.preventDefault();
+    const startX = startEvent.clientX;
+    const initialWidth = panel === 'sidebar' ? sidebarWidth : formWidth;
+
+    const onMouseMove = (moveEvent) => {
+      const delta = moveEvent.clientX - startX;
+      if (panel === 'sidebar') {
+        setSidebarWidth(Math.min(420, Math.max(200, initialWidth + delta)));
+      } else {
+        setFormWidth(Math.min(680, Math.max(320, initialWidth + delta)));
+      }
+    };
+
+    const onMouseUp = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  };
+  const previewSheetRef = React.useRef(null);
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
   const [generationProgress, setGenerationProgress] = useState(0);
 
@@ -493,22 +528,22 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
         const dataSession = await resSession.json();
         if (dataSession.success) {
           setResumeSessionId(dataSession.sessionId);
-          const rData = dataSession.data;
-          const sessionInfo = dataSession.session;
+          const rData = dataSession.data || {};
+          const sessionInfo = dataSession.session || {};
           
           setFormData(prev => ({
             ...prev,
-            title: sessionInfo.title || 'My Professional Resume',
-            templateId: sessionInfo.templateId || 'modern',
-            personalInfo: rData.personal || { name: '', email: '', phone: '', location: '', linkedin: '', github: '', portfolio: '', summary: '' },
-            experience: rData.experience || [],
-            education: rData.education || [],
-            projects: rData.projects || [],
-            skills: rData.skills || { programming: [], frameworks: [], databases: [] },
-            certificates: rData.certificates || [],
-            languagesList: rData.languages || [],
-            achievements: rData.achievements || [],
-            references: rData.references || ''
+            title: sessionInfo.title || prev.title || 'My Professional Resume',
+            templateId: sessionInfo.templateId || prev.templateId || 'modern',
+            personalInfo: rData.personal || prev.personalInfo || { name: '', email: '', phone: '', location: '', linkedin: '', github: '', portfolio: '', summary: '' },
+            experience: rData.experience || prev.experience || [],
+            education: rData.education || prev.education || [],
+            projects: rData.projects || prev.projects || [],
+            skills: rData.skills || prev.skills || { programming: [], frameworks: [], databases: [] },
+            certificates: rData.certificates || prev.certificates || [],
+            languagesList: rData.languages || prev.languagesList || [],
+            achievements: rData.achievements || prev.achievements || [],
+            references: rData.references || prev.references || ''
           }));
         }
       } catch (err) {
@@ -578,15 +613,80 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
   }, [formData, resumeSessionId]);
 
   // Calculation Metrics
+  useEffect(() => {
+    const snapshot = JSON.stringify({ formData, theme, enabledSections });
+    const h = historyRef.current;
+    if (h.isRestoring) {
+      h.current = snapshot;
+      h.isRestoring = false;
+      return;
+    }
+    if (h.current === null) {
+      h.current = snapshot;
+      return;
+    }
+    if (h.current !== snapshot) {
+      h.past = [...h.past.slice(-39), h.current];
+      h.future = [];
+      h.current = snapshot;
+      setCanUndo(h.past.length > 0);
+      setCanRedo(false);
+    }
+  }, [formData, theme, enabledSections]);
+
+  const handleUndo = () => {
+    const h = historyRef.current;
+    if (h.past.length === 0) return;
+    const prevSnapshot = h.past[h.past.length - 1];
+    h.past = h.past.slice(0, -1);
+    if (h.current) h.future = [h.current, ...h.future];
+    h.isRestoring = true;
+    const parsed = JSON.parse(prevSnapshot);
+    setFormData(parsed.formData);
+    setTheme(parsed.theme);
+    setEnabledSections(parsed.enabledSections);
+    setCanUndo(h.past.length > 0);
+    setCanRedo(h.future.length > 0);
+  };
+
+  const handleRedo = () => {
+    const h = historyRef.current;
+    if (h.future.length === 0) return;
+    const nextSnapshot = h.future[0];
+    h.future = h.future.slice(1);
+    if (h.current) h.past = [...h.past, h.current];
+    h.isRestoring = true;
+    const parsed = JSON.parse(nextSnapshot);
+    setFormData(parsed.formData);
+    setTheme(parsed.theme);
+    setEnabledSections(parsed.enabledSections);
+    setCanUndo(h.past.length > 0);
+    setCanRedo(h.future.length > 0);
+  };
+
+  useEffect(() => {
+    const el = previewSheetRef.current;
+    if (!el) return;
+    const A4_HEIGHT_PX = 1122.52; // 297mm at 96 DPI
+    const updatePages = () => {
+      const count = Math.max(1, Math.ceil((el.scrollHeight - 4) / A4_HEIGHT_PX));
+      setPageCount(count);
+    };
+    updatePages();
+    const observer = new ResizeObserver(updatePages);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [formData, theme, enabledSections]);
+
   const getProgressPercent = () => {
     let score = 20; // baseline
-    if (formData.personalInfo.name && formData.personalInfo.name !== 'Your Name') score += 15;
-    if (formData.personalInfo.summary) score += 15;
-    if (formData.education.length > 0) score += 10;
-    if (formData.experience.length > 0) score += 10;
-    if (formData.projects.length > 0) score += 10;
-    if (formData.certificates.length > 0) score += 10;
-    if (formData.skills.programming.length > 0) score += 10;
+    if (formData.personalInfo?.name && formData.personalInfo.name !== 'Your Name') score += 15;
+    if (formData.personalInfo?.summary) score += 15;
+    if (formData.education?.length > 0) score += 10;
+    if (formData.experience?.length > 0) score += 10;
+    if (formData.projects?.length > 0) score += 10;
+    if (formData.certificates?.length > 0) score += 10;
+    if (formData.skills?.programming?.length > 0) score += 10;
     return Math.min(score, 100);
   };
 
@@ -594,8 +694,8 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
     let score = 70; // base ATS compliance
     score += Math.min((formData.experience?.length || 0) * 4, 12);
     score += Math.min((formData.projects?.length || 0) * 3, 9);
-    if (formData.skills.programming.length > 0) score += 4;
-    if (formData.skills.frameworks.length > 0) score += 3;
+    if (formData.skills?.programming?.length > 0) score += 4;
+    if (formData.skills?.frameworks?.length > 0) score += 3;
     return Math.min(score, 98);
   };
 
@@ -1416,6 +1516,52 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
             <span>🎯</span> <span className="builder-btn-label">Match JD</span><span className="builder-btn-label-mobile">JD</span>
           </button>
 
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!canUndo}
+              title="Undo"
+              style={{
+                background: 'white',
+                color: canUndo ? '#334155' : '#cbd5e1',
+                border: '1px solid #cbd5e1',
+                padding: '0.4rem 0.65rem',
+                borderRadius: '8px',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: canUndo ? 'pointer' : 'not-allowed',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                flexShrink: 0
+              }}
+            >
+              <Undo2 size={14} /> Undo
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!canRedo}
+              title="Redo"
+              style={{
+                background: 'white',
+                color: canRedo ? '#334155' : '#cbd5e1',
+                border: '1px solid #cbd5e1',
+                padding: '0.4rem 0.65rem',
+                borderRadius: '8px',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: canRedo ? 'pointer' : 'not-allowed',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                flexShrink: 0
+              }}
+            >
+              <Redo2 size={14} /> Redo
+            </button>
+          </div>
           <button 
             className="builder-btn-download"
             onClick={handleDownload}
@@ -1583,21 +1729,47 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
       <div className="builder-workspace" style={{ display: 'flex', flex: '1 1 auto', overflow: 'hidden', minHeight: 0, boxSizing: 'border-box' }}>
         
         {/* Left Column: Theme & Design Sidebar */}
+        {isSidebarOpen ? (
         <div className={`builder-sidebar-col no-print ${mobileTab !== 'sidebar' ? 'builder-col-hidden-mobile' : ''}`} style={{ 
-          width: '260px',
-          minWidth: '260px',
-          maxWidth: '260px',
+          width: `${sidebarWidth}px`,
+          minWidth: `${sidebarWidth}px`,
+          maxWidth: `${sidebarWidth}px`,
           height: '100%',
           minHeight: 0,
           background: 'white', 
           borderRight: '1px solid #e2e8f0', 
           display: 'flex', 
           flexDirection: 'column',
-          padding: '1rem 0.85rem',
+          padding: '0.75rem 0.85rem 1rem',
           gap: '1.15rem',
           overflowY: 'auto',
-          boxSizing: 'border-box'
+          boxSizing: 'border-box',
+          transition: 'width 0.2s ease'
         }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', borderBottom: '1px solid #f1f5f9' }}>
+            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <Palette size={13} color="#7c3aed" /> Customize
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen(false)}
+              title="Collapse customization panel"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '26px',
+                height: '26px',
+                borderRadius: '6px',
+                border: '1px solid #e2e8f0',
+                background: '#f8fafc',
+                color: '#475569',
+                cursor: 'pointer'
+              }}
+            >
+              <ChevronLeft size={15} />
+            </button>
+          </div>
 
           {/* ── 1. Choose Resume Template ── */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -1805,12 +1977,72 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
           </div>
 
         </div>
+        ) : (
+        <div
+          className={`no-print ${mobileTab !== 'sidebar' ? 'builder-col-hidden-mobile' : ''}`}
+          style={{
+            width: '40px',
+            minWidth: '40px',
+            height: '100%',
+            background: 'white',
+            borderRight: '1px solid #e2e8f0',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            paddingTop: '0.75rem',
+            gap: '0.75rem',
+            boxSizing: 'border-box'
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setIsSidebarOpen(true)}
+            title="Expand customization panel"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '28px',
+              height: '28px',
+              borderRadius: '6px',
+              border: '1px solid #e2e8f0',
+              background: '#f8fafc',
+              color: '#475569',
+              cursor: 'pointer'
+            }}
+          >
+            <ChevronRight size={15} />
+          </button>
+          <Palette size={15} color="#7c3aed" />
+        </div>
+        )}
+
+        {/* Resize Handle: Sidebar <-> Form */}
+        {isSidebarOpen && (
+          <div
+            className="no-print"
+            onMouseDown={(e) => startResize('sidebar', e)}
+            title="Drag to resize customization panel"
+            style={{
+              width: '6px',
+              cursor: 'col-resize',
+              background: '#e2e8f0',
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'background 0.15s'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#94a3b8'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#e2e8f0'; }}
+          />
+        )}
 
         {/* Middle Column (Form Editor): Step Form */}
         <div className={`builder-form-col no-print ${mobileTab !== 'form' ? 'builder-col-hidden-mobile' : ''}`} style={{ 
-          flex: '0 0 440px',
-          width: '440px', 
-          maxWidth: '460px',
+          flex: `0 0 ${formWidth}px`,
+          width: `${formWidth}px`, 
+          maxWidth: `${formWidth}px`,
           height: '100%',
           minHeight: 0,
           background: 'white', 
@@ -2033,6 +2265,25 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
 
         </div>
 
+        {/* Resize Handle: Form <-> Live Preview */}
+        <div
+          className="no-print"
+          onMouseDown={(e) => startResize('form', e)}
+          title="Drag to resize form editor"
+          style={{
+            width: '6px',
+            cursor: 'col-resize',
+            background: '#e2e8f0',
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'background 0.15s'
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = '#94a3b8'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = '#e2e8f0'; }}
+        />
+
         {/* Right Column (Flex Fill): Live Preview */}
         <div className={`builder-preview-col ${mobileTab !== 'preview' ? 'builder-col-hidden-mobile' : ''}`} style={{ 
           flex: 1, 
@@ -2074,7 +2325,13 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
 
           {/* Canva A4 paper canvas sheet preview */}
           <div className="builder-preview-container">
+            <div className="no-print" style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.5rem' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', background: 'white', padding: '0.2rem 0.65rem', borderRadius: '999px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+                {pageCount} {pageCount === 1 ? 'Page' : 'Pages'} (A4)
+              </span>
+            </div>
             <div 
+              ref={previewSheetRef}
               id="resume-preview-sheet" 
               className="print-paper-sheet"
               style={{ 
@@ -2095,6 +2352,41 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
             >
               {renderLayout()}
               <ResumeFooter />
+
+              {/* Visual A4 Page Break Dividers (hidden when printing/exporting PDF) */}
+              {Array.from({ length: Math.max(0, pageCount - 1) }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="no-print"
+                  style={{
+                    position: 'absolute',
+                    top: `calc(${idx + 1} * 297mm)`,
+                    left: '-8px',
+                    right: '-8px',
+                    height: '18px',
+                    background: '#f1f5f9',
+                    borderTop: '1px dashed #cbd5e1',
+                    borderBottom: '1px dashed #cbd5e1',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    pointerEvents: 'none',
+                    zIndex: 20
+                  }}
+                >
+                  <span style={{
+                    fontSize: '0.68rem',
+                    fontWeight: 800,
+                    color: '#64748b',
+                    background: '#f1f5f9',
+                    padding: '0 0.5rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em'
+                  }}>
+                    Page {idx + 2}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
 

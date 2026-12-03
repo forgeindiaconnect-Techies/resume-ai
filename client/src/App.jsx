@@ -31,6 +31,7 @@ import AdminSettings from './pages/admin/AdminSettings';
 import AdminUserDetails from './pages/admin/AdminUserDetails';
 import AdminSessions from './pages/admin/AdminSessions';
 import AdminProtectedRoute from './components/admin/AdminProtectedRoute';
+import SessionProtectedRoute from './components/common/SessionProtectedRoute';
 import { getAnonymousId } from './utils/userIdentity';
 import { identifyUser } from './utils/identifyUser';
 import { Toaster } from 'react-hot-toast';
@@ -58,6 +59,54 @@ import { API_BASE_URL } from "./config/api";
 function App() {
   useEffect(() => {
     identifyUser().catch(err => console.error("Identity error:", err));
+  }, []);
+
+  // Cache admin GET requests in-memory (30s TTL) for instant navigation between admin pages
+  useEffect(() => {
+    const originalFetch = window.fetch.bind(window);
+    const adminCache = new Map();
+    const CACHE_TTL_MS = 30000;
+
+    window.fetch = async (input, init = {}) => {
+      const url = typeof input === "string" ? input : input?.url || "";
+      const method = (init?.method || "GET").toUpperCase();
+      const isAdminEndpoint = url.includes("/admin/");
+
+      if (isAdminEndpoint && method !== "GET") {
+        adminCache.clear();
+        return originalFetch(input, init);
+      }
+
+      if (isAdminEndpoint && method === "GET" && init?.cache !== "no-store") {
+        const cached = adminCache.get(url);
+        if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+          return new Response(cached.body, {
+            status: cached.status,
+            statusText: cached.statusText,
+            headers: cached.headers
+          });
+        }
+        const res = await originalFetch(input, init);
+        if (res.ok) {
+          const clone = res.clone();
+          const body = await clone.text();
+          adminCache.set(url, {
+            body,
+            status: res.status,
+            statusText: res.statusText,
+            headers: { "Content-Type": res.headers.get("Content-Type") || "application/json" },
+            timestamp: Date.now()
+          });
+        }
+        return res;
+      }
+
+      return originalFetch(input, init);
+    };
+
+    return () => {
+      window.fetch = originalFetch;
+    };
   }, []);
 
   useEffect(() => {
@@ -133,8 +182,11 @@ function App() {
         <Route path="/onboarding/start" element={<OnboardingStart />} />
         <Route path="/onboarding/wizard" element={<CareerWizard />} />
         <Route path="/builder" element={<ResumeBuilder />} />
-        <Route path="/builder/:resumeId" element={<ResumeBuilder />} />
-        <Route path="/ai-resume/:sessionId" element={<AiResumeView />} />
+        <Route path="/builder" element={<ResumeBuilder />} />
+        <Route element={<SessionProtectedRoute />}>
+          <Route path="/builder/:resumeId" element={<ResumeBuilder />} />
+          <Route path="/ai-resume/:sessionId" element={<AiResumeView />} />
+        </Route>
         <Route path="/industry-examples" element={<IndustryExamples />} />
         <Route path="/industry-examples/:industryId" element={<IndustryCategory />} />
         <Route path="/resume-examples" element={<ResumeExamples />} />
@@ -169,12 +221,15 @@ function App() {
         <Route path="/pricing" element={<Pricing />} />
 
         {/* ── Dynamic Template-Specific Editors ── */}
-        <Route path="/editor/executive/:sessionId" element={<Suspense fallback={<EditorLoader />}><ExecutiveEditor /></Suspense>} />
-        <Route path="/editor/enhancv/:sessionId"   element={<Suspense fallback={<EditorLoader />}><EnhancvEditor /></Suspense>} />
-        <Route path="/editor/creative/:sessionId"  element={<Suspense fallback={<EditorLoader />}><CreativeEditor /></Suspense>} />
-        <Route path="/editor/modern/:sessionId"    element={<Suspense fallback={<EditorLoader />}><ModernEditor /></Suspense>} />
-        <Route path="/editor/professional/:sessionId" element={<Suspense fallback={<EditorLoader />}><ProfessionalEditor /></Suspense>} />
-        <Route path="/editor/minimal/:sessionId"   element={<Suspense fallback={<EditorLoader />}><MinimalEditor /></Suspense>} />
+        <Route element={<SessionProtectedRoute />}>
+          <Route path="/editor/executive/:sessionId" element={<Suspense fallback={<EditorLoader />}><ExecutiveEditor /></Suspense>} />
+          <Route path="/editor/enhancv/:sessionId"   element={<Suspense fallback={<EditorLoader />}><EnhancvEditor /></Suspense>} />
+          <Route path="/editor/creative/:sessionId"  element={<Suspense fallback={<EditorLoader />}><CreativeEditor /></Suspense>} />
+          <Route path="/editor/modern/:sessionId"    element={<Suspense fallback={<EditorLoader />}><ModernEditor /></Suspense>} />
+          <Route path="/editor/professional/:sessionId" element={<Suspense fallback={<EditorLoader />}><ProfessionalEditor /></Suspense>} />
+          <Route path="/editor/minimal/:sessionId"   element={<Suspense fallback={<EditorLoader />}><MinimalEditor /></Suspense>} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
   );

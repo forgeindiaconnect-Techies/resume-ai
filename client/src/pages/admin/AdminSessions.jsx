@@ -219,8 +219,8 @@ const AdminSessions = () => {
       <AdminSidebar />
       <div className="admin-main">
         <AdminHeader />
-        <main className="admin-content">
-          <div className="admin-page">
+        <main className="admin-content" style={{ paddingLeft: "1.25rem", marginLeft: 0 }}>
+          <div className="admin-page" style={{ marginLeft: 0, paddingLeft: 0 }}>
             
             {/* Title & Live Status */}
             <div
@@ -328,6 +328,7 @@ const AdminSessions = () => {
                   <table className="admin-table">
                     <thead>
                       <tr>
+                        <th style={{ width: "60px" }}>S.No</th>
                         <th>Status</th>
                         <th>Visitor / Name</th>
                         <th>Recent Action</th>
@@ -338,7 +339,7 @@ const AdminSessions = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredSessions.map((session) => {
+                      {filteredSessions.map((session, idx) => {
                         const active = isSessionActive(session);
                         const eventCount = (session.events && Array.isArray(session.events)) ? session.events.length : 1;
 
@@ -347,6 +348,10 @@ const AdminSessions = () => {
                             key={session._id || session.sessionId}
                             style={{ background: active ? "rgba(240, 253, 244, 0.4)" : "transparent" }}
                           >
+                            {/* Serial Number */}
+                            <td style={{ fontWeight: 700, color: "#64748b" }}>
+                              {idx + 1}
+                            </td>
                             {/* Live Status */}
                             <td>
                               <span

@@ -34,12 +34,51 @@ const LandingPage = () => {
 
   const [showContactModal, setShowContactModal] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [activeNav, setActiveNav] = useState('Home');
+  const [feedbackStats, setFeedbackStats] = useState({ averageRating: 0, totalReviews: 0 });
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/feedback/stats`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success) {
+          setFeedbackStats({
+            averageRating: Number(data.averageRating || 0),
+            totalReviews: Number(data.totalReviews || 0)
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const pricingEl = document.querySelector('#pricing');
+      const featuresEl = document.querySelector('#features');
+      const scrollPos = window.scrollY + 140;
+      if (pricingEl && scrollPos >= pricingEl.offsetTop) {
+        setActiveNav('Pricing');
+      } else if (featuresEl && scrollPos >= featuresEl.offsetTop) {
+        setActiveNav('Features');
+      } else {
+        setActiveNav('Home');
+      }
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   // AI Generator Modal States
   const [showAiModal, setShowAiModal] = useState(false);
+  const [aiFullName, setAiFullName] = useState('');
+  const [aiEmail, setAiEmail] = useState('');
+  const [aiPhone, setAiPhone] = useState('');
+  const [aiLocation, setAiLocation] = useState('');
+  const [aiEducation, setAiEducation] = useState('');
   const [aiJobTitle, setAiJobTitle] = useState('');
   const [aiExperience, setAiExperience] = useState('2-5 Years');
   const [aiSkills, setAiSkills] = useState('');
+  const [aiFormError, setAiFormError] = useState('');
   const [generatingAi, setGeneratingAi] = useState(false);
 
   // Create Resume Modal States
@@ -121,12 +160,53 @@ const LandingPage = () => {
     }, 850);
   };
 
+  const isMeaningfulText = (value) => {
+    const trimmed = value.trim();
+    if (!/[a-zA-Z]{2,}/.test(trimmed)) return false;
+    if (/(.)\1{3,}/i.test(trimmed)) return false;
+    const words = trimmed.split(/[\s,]+/).filter(Boolean);
+    for (const word of words) {
+      const letters = word.replace(/[^a-zA-Z]/g, '');
+      if (!letters) continue;
+      if (letters.length > 18) return false;
+      if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(letters)) return false;
+      if (letters.length >= 6) {
+        const vowels = (letters.match(/[aeiouy]/gi) || []).length;
+        if (vowels / letters.length < 0.15) return false;
+      }
+    }
+    return true;
+  };
+
   const handleGenerateAiResume = async (e) => {
     e.preventDefault();
-    if (!aiJobTitle.trim()) {
-      alert('Please enter a target Job Title.');
+    setAiFormError('');
+
+    if (!isMeaningfulText(aiFullName)) {
+      setAiFormError('Please enter a valid full name.');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(aiEmail.trim())) {
+      setAiFormError('Please enter a valid email address.');
+      return;
+    }
+    if (aiPhone.replace(/\D/g, '').length < 7) {
+      setAiFormError('Please enter a valid phone number.');
+      return;
+    }
+    if (!isMeaningfulText(aiJobTitle)) {
+      setAiFormError('Please enter a valid, meaningful Target Job Title (e.g. Frontend Developer, Project Manager).');
+      return;
+    }
+    if (aiEducation.trim() && !isMeaningfulText(aiEducation)) {
+      setAiFormError('Please enter a valid education qualification or leave it blank.');
+      return;
+    }
+    if (aiSkills.trim() && !isMeaningfulText(aiSkills)) {
+      setAiFormError('Please enter valid skills (e.g. React, Node.js) or leave it blank.');
+      return;
+    }
+
     try {
       const user = await getOrCreateUser();
       console.log("Current user:", user);
@@ -143,13 +223,13 @@ const LandingPage = () => {
         price: 99,
         paymentStatus: 'pending',
         personalInfo: {
-          name: aiData?.personalInfo?.fullName || aiData?.name || 'Rohan Sharma',
+          name: aiFullName.trim(),
           role: aiJobTitle,
-          email: 'rohan.sharma@forgeindiaconnect.com',
-          phone: '+91 98765 43210',
-          location: 'Bengaluru, Karnataka',
-          linkedin: 'linkedin.com/in/rohansharma',
-          github: 'github.com/rohansharma',
+          email: aiEmail.trim(),
+          phone: aiPhone.trim(),
+          location: aiLocation.trim(),
+          linkedin: '',
+          github: '',
           summary: aiData?.summary || `Dedicated and performance-driven ${aiJobTitle} with proven results and technical expertise.`
         },
         skills: {
@@ -185,9 +265,9 @@ const LandingPage = () => {
                 desc: 'Built fullstack web platform handling high concurrency requests with zero downtime.'
               }
             ],
-        education: [
-          { degree: 'B.S. in Computer Science & Engineering', institution: 'University of Washington', tenure: '2016 - 2020', cgpa: '3.9' }
-        ]
+        education: aiEducation.trim()
+          ? [{ degree: aiEducation.trim(), institution: '', tenure: '', cgpa: '' }]
+          : []
       };
       localStorage.setItem('activeResumeSessionId', newSessionId);
       localStorage.setItem(`resume_draft_${newSessionId}`, JSON.stringify(sessionData));
@@ -247,24 +327,36 @@ const LandingPage = () => {
           {/* Desktop Navigation Links */}
           <div className="landing-desktop-nav">
             {[
-              { label: 'Home', onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
+              { label: 'Home', onClick: () => { setActiveNav('Home'); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
               { label: 'Features', href: '#features' },
               { label: 'Pricing', href: '#pricing' },
-              { label: 'Examples', onClick: () => navigate('/industry-examples') }
-            ].map((item, idx) => (
-              <span
-                key={idx}
-                onClick={item.onClick || (() => {
-                  const el = document.querySelector(item.href);
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                })}
-                style={{ color: '#475569', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer', transition: 'color 0.2s' }}
-                onMouseEnter={e => e.currentTarget.style.color = '#0284c7'}
-                onMouseLeave={e => e.currentTarget.style.color = '#475569'}
-              >
-                {item.label}
-              </span>
-            ))}
+              { label: 'Examples', onClick: () => { setActiveNav('Examples'); navigate('/industry-examples'); } }
+            ].map((item, idx) => {
+              const isActive = activeNav === item.label;
+              return (
+                <span
+                  key={idx}
+                  onClick={item.onClick || (() => {
+                    setActiveNav(item.label);
+                    const el = document.querySelector(item.href);
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  })}
+                  style={{
+                    color: isActive ? '#0284c7' : '#475569',
+                    fontWeight: isActive ? 800 : 600,
+                    fontSize: '0.9rem',
+                    cursor: 'pointer',
+                    transition: 'color 0.2s, border-color 0.2s',
+                    paddingBottom: '4px',
+                    borderBottom: isActive ? '2px solid #0284c7' : '2px solid transparent'
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.color = '#0284c7'}
+                  onMouseLeave={e => e.currentTarget.style.color = activeNav === item.label ? '#0284c7' : '#475569'}
+                >
+                  {item.label}
+                </span>
+              );
+            })}
           </div>
 
           {/* Desktop Action Buttons */}
@@ -293,7 +385,7 @@ const LandingPage = () => {
                 boxShadow: '0 2px 6px rgba(2,132,199,0.08)'
               }}
             >
-              <Sparkles size={15} /> ✨ AI Resume Generator
+              <Sparkles size={15} /> AI Resume Generator
             </button>
 
             <button 
@@ -803,8 +895,16 @@ const LandingPage = () => {
                 <Star size={22} fill="#d97706" />
               </div>
               <div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a' }}>10,000+ Professionals</div>
-                <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 500 }}>Rated 4.9/5 by job seekers</div>
+                <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a' }}>
+                  {feedbackStats.totalReviews > 0
+                    ? `${feedbackStats.totalReviews} Verified ${feedbackStats.totalReviews === 1 ? 'Review' : 'Reviews'}`
+                    : 'No Ratings Yet'}
+                </div>
+                <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 500 }}>
+                  {feedbackStats.totalReviews > 0
+                    ? `Rated ${feedbackStats.averageRating}/5 by job seekers`
+                    : 'Be the first to rate your resume'}
+                </div>
               </div>
             </div>
 
@@ -1569,11 +1669,50 @@ const LandingPage = () => {
                 </button>
               </div>
 
-              <form onSubmit={handleGenerateAiResume} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <form onSubmit={handleGenerateAiResume} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxHeight: '70vh', overflowY: 'auto', paddingRight: '0.25rem' }}>
+                {aiFormError && (
+                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', padding: '0.65rem 0.9rem', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 700 }}>
+                    {aiFormError}
+                  </div>
+                )}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Full Name *</label>
+                    <input type="text" required placeholder="e.g. Priya Nair" value={aiFullName} onChange={e => setAiFullName(e.target.value)}
+                      style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.92rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = '#0ea5e9'} onBlur={e => e.target.style.borderColor = '#e2e8f0'} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Email Address *</label>
+                    <input type="email" required placeholder="e.g. priya@example.com" value={aiEmail} onChange={e => setAiEmail(e.target.value)}
+                      style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.92rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = '#0ea5e9'} onBlur={e => e.target.style.borderColor = '#e2e8f0'} />
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Phone Number *</label>
+                    <input type="tel" required placeholder="e.g. +91 98765 43210" value={aiPhone} onChange={e => setAiPhone(e.target.value)}
+                      style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.92rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = '#0ea5e9'} onBlur={e => e.target.style.borderColor = '#e2e8f0'} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Location</label>
+                    <input type="text" placeholder="e.g. Bengaluru, India" value={aiLocation} onChange={e => setAiLocation(e.target.value)}
+                      style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.92rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = '#0ea5e9'} onBlur={e => e.target.style.borderColor = '#e2e8f0'} />
+                  </div>
+                </div>
                 <div>
-                  <label style={{ fontSize: '0.85rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Target Job Title</label>
-                  <input type="text" required placeholder="e.g. Frontend Developer, Project Manager" value={aiJobTitle} onChange={e => setAiJobTitle(e.target.value)}
-                    style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.95rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = '#0ea5e9'} onBlur={e => e.target.style.borderColor = '#e2e8f0'} />
+                  <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Highest Education</label>
+                  <input type="text" placeholder="e.g. B.Tech in Computer Science, Anna University" value={aiEducation} onChange={e => setAiEducation(e.target.value)}
+                    style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.92rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = '#0ea5e9'} onBlur={e => e.target.style.borderColor = '#e2e8f0'} />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Target Job Title *</label>
+                  <input type="text" required placeholder="e.g. Frontend Developer, Project Manager" value={aiJobTitle} onChange={e => { setAiJobTitle(e.target.value); setAiFormError(''); }}
+                    style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '12px', border: `2px solid ${aiJobTitle.trim().length > 3 && !isMeaningfulText(aiJobTitle) ? '#ef4444' : '#e2e8f0'}`, fontSize: '0.92rem', outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s' }} onFocus={e => e.target.style.borderColor = aiJobTitle.trim().length > 3 && !isMeaningfulText(aiJobTitle) ? '#ef4444' : '#0ea5e9'} onBlur={e => e.target.style.borderColor = aiJobTitle.trim().length > 3 && !isMeaningfulText(aiJobTitle) ? '#ef4444' : '#e2e8f0'} />
+                  {aiJobTitle.trim().length > 3 && !isMeaningfulText(aiJobTitle) && (
+                    <span style={{ display: 'block', marginTop: '0.3rem', fontSize: '0.78rem', fontWeight: 700, color: '#dc2626' }}>
+                      Please enter a valid job title (e.g. Frontend Developer, Project Manager).
+                    </span>
+                  )}
                 </div>
                 <div>
                   <label style={{ fontSize: '0.85rem', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Experience Level</label>

@@ -3277,3 +3277,23 @@ input::-ms-clear {
 }
 
 
+
+/* Remove excess left gap and fill full width across all admin pages */
+.admin-content {
+  padding: 1.25rem !important;
+  margin-left: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+.admin-page {
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+.admin-table-wrapper,
+.admin-table {
+  width: 100% !important;
+  max-width: 100% !important;
+}

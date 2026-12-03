@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { ShieldCheck, Eye, EyeOff, AlertCircle, Loader2 } from "lucide-react";
+import { ShieldCheck, Eye, EyeOff, AlertCircle, Loader2, ArrowLeft } from "lucide-react";
 import axios from "axios";
 import { useNavigate, useLocation } from "react-router-dom";
 import { API_BASE_URL } from "../../config/api";
@@ -83,6 +83,26 @@ const AdminLogin = () => {
   return (
     <div className="admin-login-page">
       <div className="admin-login-card">
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "0.4rem",
+            background: "transparent",
+            border: "none",
+            color: "#64748b",
+            fontSize: "0.85rem",
+            fontWeight: 600,
+            cursor: "pointer",
+            padding: "0.25rem 0",
+            marginBottom: "0.75rem",
+            alignSelf: "flex-start"
+          }}
+        >
+          <ArrowLeft size={16} /> Back to Home
+        </button>
 
         <div className="admin-login-logo">
           <ShieldCheck size={32} />
