@@ -12,6 +12,9 @@ const ResumeQRCode = ({
   const target = customQrImage || url;
   if (!target) return null;
 
+  const effectiveSize = Number(typeof window !== 'undefined' ? localStorage.getItem('resume_qr_size') : 0) || size;
+  const effectivePos = (typeof window !== 'undefined' ? localStorage.getItem('resume_qr_position') : null) || 'left';
+
   const isCustomImage = target.startsWith('data:image/') || target.startsWith('blob:') || target.includes('/uploads/');
 
   // Ensure full valid URL for scanning if it's a URL
@@ -34,6 +37,7 @@ const ResumeQRCode = ({
         borderRadius: '8px',
         border: '1px solid rgba(255, 255, 255, 0.15)',
         display: 'flex',
+        flexDirection: effectivePos === 'right' ? 'row-reverse' : 'row',
         alignItems: 'center',
         gap: '0.6rem'
       }}>
@@ -41,8 +45,8 @@ const ResumeQRCode = ({
           src={qrImageUrl} 
           alt="QR Code" 
           style={{ 
-            width: size, 
-            height: size, 
+            width: effectiveSize, 
+            height: effectiveSize, 
             borderRadius: '4px', 
             background: '#ffffff', 
             padding: '2px',
@@ -64,6 +68,7 @@ const ResumeQRCode = ({
   return (
     <div style={{
       display: 'inline-flex',
+      flexDirection: effectivePos === 'right' ? 'row-reverse' : 'row',
       alignItems: 'center',
       gap: '0.45rem',
       padding: '0.35rem 0.5rem',
@@ -77,8 +82,8 @@ const ResumeQRCode = ({
         src={qrImageUrl} 
         alt="QR Code" 
         style={{ 
-          width: size, 
-          height: size, 
+          width: effectiveSize, 
+          height: effectiveSize, 
           borderRadius: '3px', 
           background: '#ffffff', 
           padding: '1px',

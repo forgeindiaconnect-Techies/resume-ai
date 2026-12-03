@@ -3325,3 +3325,14 @@ input::-ms-clear {
   align-items: center !important;
   justify-content: flex-start !important;
 }
+
+/* Compact, professional KPI cards across Admin Dashboard & Reports */
+.admin-stats-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)) !important;
+  gap: 12px !important;
+}
+.admin-stats-grid > div {
+  padding: 12px 14px !important;
+  border-radius: 10px !important;
+}

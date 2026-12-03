@@ -46,6 +46,7 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
   const { resumeId } = useParams();
   const navigate = useNavigate();
   const [activeStep, setActiveStep] = useState(1);
+  const [maxUnlockedStep, setMaxUnlockedStep] = useState(1);
   const [mobileTab, setMobileTab] = useState('form');
   const [showJdMatcherModal, setShowJdMatcherModal] = useState(false);
   const [polishTarget, setPolishTarget] = useState(null);
@@ -678,25 +679,39 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
     return () => observer.disconnect();
   }, [formData, theme, enabledSections]);
 
+  const isSectionVisible = (sec) => {
+    const found = sections.find(s => s.id === sec);
+    return found ? found.enabled !== false : enabledSections.includes(sec);
+  };
+
   const getProgressPercent = () => {
-    let score = 20; // baseline
-    if (formData.personalInfo?.name && formData.personalInfo.name !== 'Your Name') score += 15;
-    if (formData.personalInfo?.summary) score += 15;
-    if (formData.education?.length > 0) score += 10;
-    if (formData.experience?.length > 0) score += 10;
-    if (formData.projects?.length > 0) score += 10;
-    if (formData.certificates?.length > 0) score += 10;
-    if (formData.skills?.programming?.length > 0) score += 10;
+    const p = formData.personalInfo || {};
+    const isVisible = isSectionVisible;
+    let score = 0;
+    if (p.name?.trim() && p.name !== 'Your Name') score += 5;
+    if (p.email?.trim()) score += 5;
+    if (p.phone?.trim()) score += 5;
+    if (isVisible('Summary') && (p.summary || '').trim().length >= 20) score += 15;
+    const validEdu = (formData.education || []).filter(e => e?.degree?.trim() || e?.institution?.trim() || e?.school?.trim());
+    if (isVisible('Education') && validEdu.length > 0) score += 15;
+    const validExp = (formData.experience || []).filter(e => e?.role?.trim() || e?.title?.trim() || e?.company?.trim());
+    if (isVisible('Experience') && validExp.length > 0) score += 25;
+    const validProj = (formData.projects || []).filter(pr => pr?.name?.trim() || pr?.title?.trim());
+    if (isVisible('Projects') && validProj.length > 0) score += 10;
+    const skillCount = [
+      ...(formData.skills?.programming || []),
+      ...(formData.skills?.frameworks || []),
+      ...(formData.skills?.databases || [])
+    ].filter(Boolean).length;
+    if (isVisible('Skills') && skillCount > 0) score += 15;
+    const validCerts = (formData.certificates || []).filter(c => c?.name?.trim() || c?.title?.trim());
+    if (isVisible('Certificates') && validCerts.length > 0) score += 5;
     return Math.min(score, 100);
   };
 
   const getAtsScore = () => {
-    let score = 70; // base ATS compliance
-    score += Math.min((formData.experience?.length || 0) * 4, 12);
-    score += Math.min((formData.projects?.length || 0) * 3, 9);
-    if (formData.skills?.programming?.length > 0) score += 4;
-    if (formData.skills?.frameworks?.length > 0) score += 3;
-    return Math.min(score, 98);
+    const progress = getProgressPercent();
+    return Math.min(98, Math.round(progress * 0.96));
   };
 
   const currentPricing = RESUME_PRICING[formData?.source] || RESUME_PRICING['create'];
@@ -1396,7 +1411,7 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
       fontSize: theme.fontSize,
       lineHeight: theme.lineHeight,
       spacing: theme.margin > 40 ? 'comfortable' : theme.margin < 25 ? 'compact' : 'normal',
-      profilePosition: theme.profilePosition,
+      profilePosition: formData.personalInfo?.profilePhoto?.position || theme.profilePosition || 'left',
       theme: theme
     };
 
@@ -1688,6 +1703,7 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
             <div 
               key={step.num}
               onClick={() => {
+                if (step.num > maxUnlockedStep) return;
                 setActiveStep(step.num);
                 setMobileTab('form');
               }}
@@ -1695,7 +1711,8 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
                 display: 'flex', 
                 alignItems: 'center', 
                 gap: '0.35rem', 
-                cursor: 'pointer',
+                cursor: step.num > maxUnlockedStep ? 'not-allowed' : 'pointer',
+                opacity: step.num > maxUnlockedStep ? 0.5 : 1,
                 padding: '0.25rem 0.55rem',
                 borderRadius: '6px',
                 background: isActive ? '#f5f3ff' : 'transparent',
@@ -2178,6 +2195,25 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
                         <span style={{ color: '#64748b', fontWeight: 700 }}>Template:</span>
                         <span style={{ fontWeight: 800, textTransform: 'capitalize' }}>{formData.templateId}</span>
                       </div>
+                      {(() => {
+                        const p = formData.personalInfo || {};
+                        const missing = [];
+                        if (!isSectionVisible('Summary') || (p.summary || '').trim().length < 20) missing.push('Professional Summary – Missing');
+                        if (!isSectionVisible('Experience') || !(formData.experience || []).some(e => e?.role?.trim() || e?.title?.trim() || e?.company?.trim())) missing.push('Work Experience – Missing');
+                        if (!isSectionVisible('Education') || !(formData.education || []).some(e => e?.degree?.trim() || e?.institution?.trim() || e?.school?.trim())) missing.push('Education – Missing');
+                        const sc = [...(formData.skills?.programming || []), ...(formData.skills?.frameworks || []), ...(formData.skills?.databases || [])].filter(Boolean).length;
+                        if (!isSectionVisible('Skills') || sc === 0) missing.push('Skills – Missing');
+                        if (!isSectionVisible('Projects') || !(formData.projects || []).some(pr => pr?.name?.trim() || pr?.title?.trim())) missing.push('Projects – Missing');
+                        if (missing.length === 0) return null;
+                        return (
+                          <div style={{ marginTop: '0.5rem', paddingTop: '0.65rem', borderTop: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#d97706', textTransform: 'uppercase' }}>Missing Sections</span>
+                            {missing.map((m, idx) => (
+                              <span key={idx} style={{ fontSize: '0.8rem', fontWeight: 600, color: '#dc2626' }}>• {m}</span>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     <button 
@@ -2256,7 +2292,18 @@ const SplitBuilderView = ({ user, onComplete, activeResumeId, onUpgradeRedirect 
 
             <button 
               disabled={activeStep === steps.length}
-              onClick={() => setActiveStep(prev => Math.min(steps.length, prev + 1))}
+              onClick={() => {
+                if (activeStep === 1) {
+                  const p = formData.personalInfo || {};
+                  if (!p.name?.trim() || !p.email?.trim() || !p.phone?.trim()) {
+                    alert('Please fill in your Full Name, Email Address, and Phone Number before proceeding.');
+                    return;
+                  }
+                }
+                const next = Math.min(steps.length, activeStep + 1);
+                setMaxUnlockedStep(prev => Math.max(prev, next));
+                setActiveStep(next);
+              }}
               style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', background: activeStep === steps.length ? '#cbd5e1' : '#7c3aed', border: 'none', color: 'white', padding: '0.5rem 0.8rem', borderRadius: '8px', fontWeight: 800, fontSize: '0.78rem', cursor: 'pointer' }}
             >
               Next <ChevronRight size={14} />

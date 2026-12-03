@@ -30,6 +30,8 @@ const DownloadWorkflowModal = ({
   const [downloadPlans, setDownloadPlans] = useState([]);
 
   // Feedback State
+  const [showFeedbackForm, setShowFeedbackForm] = useState(false);
+  const [feedbackDismissed, setFeedbackDismissed] = useState(() => localStorage.getItem('feedback_dismissed') === 'true');
   const [feedbackRating, setFeedbackRating] = useState(0);
   const [feedbackHover, setFeedbackHover] = useState(0);
   const [feedbackComment, setFeedbackComment] = useState('');
@@ -693,11 +695,35 @@ const DownloadWorkflowModal = ({
                 </div>
               </div>
 
-              {/* User Star Rating & Feedback Section */}
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1rem 1.25rem', marginBottom: '1.25rem', textAlign: 'left' }}>
+              {/* Optional User Star Rating & Feedback Section */}
+              {!feedbackDismissed && (
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '0.85rem 1rem', marginBottom: '1rem', textAlign: 'left' }}>
                 {feedbackSubmitted ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#059669', fontWeight: 800, fontSize: '0.9rem' }}>
                     <CheckCircle2 size={18} /> Thank you! Your {feedbackRating}-star feedback has been saved.
+                  </div>
+                ) : !showFeedbackForm ? (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+                    <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#334155' }}>Enjoyed building your resume?</span>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFeedbackDismissed(true);
+                          localStorage.setItem('feedback_dismissed', 'true');
+                        }}
+                        style={{ padding: '0.4rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: 'white', color: '#64748b', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
+                      >
+                        Maybe Later
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowFeedbackForm(true)}
+                        style={{ padding: '0.4rem 0.85rem', borderRadius: '8px', border: 'none', background: '#0f172a', color: 'white', fontWeight: 800, fontSize: '0.78rem', cursor: 'pointer' }}
+                      >
+                        Rate Now
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <form onSubmit={handleFeedbackSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -743,6 +769,7 @@ const DownloadWorkflowModal = ({
                   </form>
                 )}
               </div>
+              )}
 
               <div style={{ display: 'flex', gap: '1rem' }}>
                 <button

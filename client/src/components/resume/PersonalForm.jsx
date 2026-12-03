@@ -154,7 +154,7 @@ const PersonalForm = ({ personalInfo, onChange, onOpenPhotoEditor }) => {
               </span>
             </div>
           </div>
-          <label style={{ position: 'relative', display: 'inline-block', width: 38, height: 20, cursor: 'pointer' }}>
+          <label style={{ position: 'relative', display: 'inline-block', width: 38, height: 20, flexShrink: 0, cursor: 'pointer' }}>
             <input 
               type="checkbox" 
               name="showRecruiterBadges"
@@ -223,6 +223,48 @@ const PersonalForm = ({ personalInfo, onChange, onOpenPhotoEditor }) => {
             </div>
           </div>
         )}
+      </div>
+
+      {/* QR Code Size & Position Controls */}
+      <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem', marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+          QR Code Layout &amp; Size
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', alignItems: 'center' }}>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', fontWeight: 700, color: '#64748b', marginBottom: '0.2rem' }}>
+              <span>Size</span>
+              <span>{personalInfo?.qrSize || 48}px</span>
+            </div>
+            <input
+              type="range"
+              name="qrSize"
+              min="36"
+              max="84"
+              value={personalInfo?.qrSize || 48}
+              onChange={(e) => {
+                localStorage.setItem('resume_qr_size', e.target.value);
+                onChange(e);
+              }}
+              style={{ width: '100%', accentColor: '#7c3aed' }}
+            />
+          </div>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: '#64748b', marginBottom: '0.25rem' }}>Position</label>
+            <select
+              name="qrPosition"
+              value={personalInfo?.qrPosition || 'left'}
+              onChange={(e) => {
+                localStorage.setItem('resume_qr_position', e.target.value);
+                onChange(e);
+              }}
+              style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.75rem', fontWeight: 700, outline: 'none', background: 'white' }}
+            >
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+        </div>
       </div>
     </div>
   );

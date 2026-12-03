@@ -171,14 +171,12 @@ const AdminPlans = () => {
               </div>
             </div>
 
-            {loading ? (
-              <div className="admin-table-message">Loading plans...</div>
-            ) : plans.length === 0 ? (
+            {plans.length === 0 && !loading ? (
               <div className="admin-empty-template">
                 <h3>No plans available</h3>
                 <p>Create your first subscription plan.</p>
               </div>
-            ) : (
+            ) : plans.length > 0 ? (
               <div className="admin-table-container admin-table-card" style={{ width: "100%", overflowX: "auto" }}>
                 <table className="admin-table">
                   <thead>
@@ -235,7 +233,7 @@ const AdminPlans = () => {
                   </tbody>
                 </table>
               </div>
-            )}
+            ) : null}
 
             {/* EDIT PLAN MODAL */}
             {editingPlan && (
